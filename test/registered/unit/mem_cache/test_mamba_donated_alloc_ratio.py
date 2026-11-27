@@ -134,7 +134,6 @@ class TestMambaRatioEnvGate(CustomTestCase):
         from sglang.srt.environ import envs
         from sglang.srt.mem_cache.kv_cache_configurator import KVCacheConfigurator
 
-        fake = SimpleNamespace(server_args=SimpleNamespace())
         # Every input is a published leaf now: the extra-buffer predicates read
         # the radix-cache strategy off the bags, so the fixture publishes the
         # strategy that produces the combination under test.
@@ -157,7 +156,7 @@ class TestMambaRatioEnvGate(CustomTestCase):
                 mamba_radix_cache_strategy=strategy,
                 enable_hierarchical_cache=host_only,
             ):
-                return KVCacheConfigurator._calculate_mamba_ratio(fake)
+                return KVCacheConfigurator.mamba_slots_per_running_request()
 
     def test_flag_off_restores_original_ratios(self):
         def r(**kwargs):
@@ -658,7 +657,7 @@ class TestExtraMambaCacheSizing(CustomTestCase):
             attn_dp_size=dp_size,
             pp_size=pp_size,
             model_config=SimpleNamespace(num_hidden_layers=4),
-            _calculate_mamba_ratio=lambda: 2,
+            mamba_slots_per_running_request=lambda: 2,
         )
         args = dict(
             disable_radix_cache=False,

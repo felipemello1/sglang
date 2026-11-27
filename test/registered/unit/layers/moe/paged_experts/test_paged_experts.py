@@ -1599,7 +1599,7 @@ class TestSizing(CustomTestCase):
             ),
             extra_mamba_cache_bytes_per_req=0,
             extra_mamba_cache_bytes_per_request_row=0,
-            _calculate_mamba_ratio=lambda: 2,
+            mamba_slots_per_running_request=lambda: 2,
             model_config=SimpleNamespace(context_len=context_length or 4096),
         )
         with (

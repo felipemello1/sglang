@@ -117,7 +117,7 @@ export const Qwen38MambaRatioCalculator = () => {
         ? strategyFlag
         : "extra_buffer";
 
-    // S mirrors kv_cache_configurator._calculate_mamba_ratio: base 3, minus 1
+    // S mirrors KVCacheConfigurator.mamba_slots_per_running_request: base 3, minus 1
     // when SGLANG_OPT_MAMBA_SKIP_DECODE_LOCK=1, plus the ping-pong track
     // buffer (2 under the overlap scheduler, 1 for extra_buffer_lazy or with
     // overlap off). no_buffer has no track buffer and no decode lock, so it
@@ -183,7 +183,7 @@ export const Qwen38MambaRatioCalculator = () => {
   const valid = Number.isFinite(ratio) && ratio > 0 && L > 0 && tp === 1;
   const baseValid = Number.isFinite(bs.ratio) && bs.ratio > 0 && L > 0 && bs.tp === 1;
   // The engine divides the state pool by S alone (kv_cache_configurator.py:
-  // mamba_cap = max_mamba_cache_size // _calculate_mamba_ratio()) and sizes
+  // mamba_cap = max_mamba_cache_size // mamba_slots_per_running_request()) and sizes
   // the speculative verify buffer separately from D, so the pin is C x S,
   // not C x (S + D).
   const pin = Math.ceil(C * slots);

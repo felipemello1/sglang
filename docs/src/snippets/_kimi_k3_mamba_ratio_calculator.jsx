@@ -94,7 +94,7 @@ export const KimiK3MambaRatioCalculator = () => {
     // turns it off for you — and the track buffer then costs one slot, not two.
     const overlapOff =
       hasFlag("--disable-overlap-schedule") || (Number(flagArg("--pp-size")) || 1) > 1;
-    // Mirrors kv_cache_configurator._calculate_mamba_ratio: base 3, minus 1 under
+    // Mirrors KVCacheConfigurator.mamba_slots_per_running_request: base 3, minus 1 under
     // the decode-lock skip, plus the ping-pong track buffer (2 under the overlap
     // scheduler, 1 for lazy or without overlap). no_buffer has no track buffer and
     // adds the skip's drop back, so it stays 3; a disabled radix cache is 1.
