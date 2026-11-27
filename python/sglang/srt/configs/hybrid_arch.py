@@ -40,6 +40,18 @@ def hybrid_lightning_config(model_config: ModelConfig):
     return None
 
 
+# Two of the MTP drafts ModelConfig._config_draft_model builds for hybrid GDN models.
+# Qwen4ExpForCausalLMMTP is left out: its sparse (QSA) full attention is built in
+# the hybrid GDN branch of attn_backend_wrapper.
+_GDN_MTP_DRAFT_ARCHITECTURES = ("Qwen3NextForCausalLMMTP", "Qwen3_5ForCausalLMMTP")
+
+
+def is_gdn_mtp_draft(model_config: ModelConfig) -> bool:
+    """An MTP draft of a hybrid GDN model: one full attention layer, no GDN state."""
+    architectures = model_config.hf_config.architectures
+    return bool(architectures) and architectures[0] in _GDN_MTP_DRAFT_ARCHITECTURES
+
+
 def hybrid_gdn_config(model_config: ModelConfig):
     config = model_config.hf_config.get_text_config()
     if isinstance(
@@ -51,6 +63,8 @@ def hybrid_gdn_config(model_config: ModelConfig):
         | JetNemotronConfig
         | JetVLMConfig,
     ):
+        if is_gdn_mtp_draft(model_config):
+            return None
         return config
     return None
 

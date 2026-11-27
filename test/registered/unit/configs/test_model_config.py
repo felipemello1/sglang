@@ -1,5 +1,6 @@
 """Unit tests for model configuration."""
 
+import copy
 import json
 import os
 import unittest
@@ -17,6 +18,7 @@ from transformers import (
 )
 
 from sglang.srt.arg_groups.model_override_base import model_config_of
+from sglang.srt.configs.hybrid_arch import hybrid_gdn_config
 from sglang.srt.configs.model_config import (
     ModelConfig,
     get_hybrid_layer_ids,
@@ -30,6 +32,8 @@ from sglang.srt.configs.model_config import (
     resolve_spec_hidden_size,
 )
 from sglang.srt.configs.olmo3 import Olmo3Config
+from sglang.srt.configs.qwen3_5 import Qwen3_5MoeConfig
+from sglang.srt.configs.qwen3_next import Qwen3NextConfig
 from sglang.srt.configs.qwen4_exp import Qwen4ExpTextConfig
 from sglang.srt.configs.unlimited_ocr_v2 import (
     MAX_PAGE_PROMPT_TOKENS,
@@ -220,6 +224,28 @@ class TestDraftModelConfig(CustomTestCase):
         self.assertIs(config.hf_config, config.hf_text_config)
         self.assertEqual(config.hf_config.architectures, ["NemotronHForCausalLMMTP"])
         self.assertEqual(config.hf_config.num_nextn_predict_layers, 1)
+
+    def test_gdn_mtp_draft_has_no_gdn_config(self):
+        """The MTP draft of a hybrid GDN model runs one full attention layer, so its
+        runner must build no GDN backend."""
+        for hf_config in (
+            Qwen3NextConfig(architectures=["Qwen3NextForCausalLM"]),
+            Qwen3_5MoeConfig(architectures=["Qwen3_5MoeForConditionalGeneration"]),
+        ):
+            for is_draft_model in (False, True):
+                with self.subTest(
+                    architecture=hf_config.architectures[0],
+                    is_draft_model=is_draft_model,
+                ):
+                    config = object.__new__(ModelConfig)
+                    config.is_draft_model = is_draft_model
+                    config.speculative_algorithm = "NEXTN"
+                    config.hf_config = copy.deepcopy(hf_config)
+                    config.hf_text_config = config.hf_config.get_text_config()
+
+                    config._config_draft_model()
+
+                    self.assertEqual(hybrid_gdn_config(config) is None, is_draft_model)
 
     def test_qwen4_exp_spec_hidden_size_keeps_hc_width(self):
         """Qwen4-Exp's MTP draft consumes the hc-flattened target stream,
