@@ -705,7 +705,7 @@ class TestDeclaredParts(CustomTestCase):
         cfg.kv_cache_dtype = torch.bfloat16
         cfg.layer_info = SimpleNamespace(start_layer=0, end_layer=2)
         cfg.hybrid_gdn_config = None
-        cfg.hybrid_kda_config = cfg.mambaish_config
+        cfg.linear_attn_kind = "kda"
 
         def plan_for(*, mode, replay_spec):
             with (
@@ -900,7 +900,8 @@ class TestDeclaredParts(CustomTestCase):
         )
         cfg.kv_cache_dtype = torch.bfloat16
         cfg.layer_info = SimpleNamespace(start_layer=0, end_layer=2)
-        cfg.hybrid_gdn_config = cfg.hybrid_kda_config = None
+        cfg.hybrid_gdn_config = None
+        cfg.linear_attn_kind = None
         decls = cfg._kv_layer_decls()
         state = next(
             part.geometry
@@ -1730,7 +1731,7 @@ class TestDeclaredParts(CustomTestCase):
 
         setup_allocator_context()
         cfg = KVCacheConfigurator.__new__(KVCacheConfigurator)
-        cfg.hybrid_kda_config = None
+        cfg.linear_attn_kind = "gdn"
         hf = Qwen3NextConfig(full_attention_interval=2, num_hidden_layers=2)
         cfg.mambaish_config = cfg.hybrid_gdn_config = hf
         cfg.is_hybrid_swa = False

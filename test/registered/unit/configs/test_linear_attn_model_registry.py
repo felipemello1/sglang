@@ -1,7 +1,11 @@
 """Unit tests for srt/configs/linear_attn_model_registry.py"""
 
 import unittest
+from types import SimpleNamespace
 
+from transformers import PretrainedConfig
+
+from sglang.srt.configs.hybrid_arch import linear_attn_kind
 from sglang.srt.configs.linear_attn_model_registry import (
     _LINEAR_ATTN_MODEL_REGISTRY,
     LinearAttnModelSpec,
@@ -136,6 +140,28 @@ class TestLinearAttnModelRegistry(CustomTestCase):
 
         result = get_linear_attn_config(FakeLinearAttnConfig())
         self.assertIs(result[0], spec1)
+
+    def test_linear_attn_kind_comes_from_the_spec(self):
+        """A registered model gets the kind its spec declares, and None without one."""
+
+        class PluginGDNConfig(PretrainedConfig):
+            model_type = "plugin_gdn"
+
+        for declared_kind in (None, "gdn", "kda", "mamba2"):
+            with self.subTest(declared_kind=declared_kind):
+                _LINEAR_ATTN_MODEL_REGISTRY.clear()
+                register_linear_attn_model(
+                    self._make_spec(
+                        config_class=PluginGDNConfig, linear_attn_kind=declared_kind
+                    )
+                )
+                hf_config = PluginGDNConfig()
+                model_config = SimpleNamespace(
+                    hf_config=hf_config,
+                    is_draft_model=False,
+                    linear_attn_registry_result=get_linear_attn_config(hf_config),
+                )
+                self.assertEqual(linear_attn_kind(model_config), declared_kind)
 
 
 if __name__ == "__main__":

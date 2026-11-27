@@ -59,6 +59,7 @@ register_linear_attn_model(
         backend_class_name=(
             "sglang.srt.layers.attention.hybrid_linear_attn_backend.Mamba2AttnBackend"
         ),
+        linear_attn_kind="mamba2",
         support_mamba_cache_extra_buffer=True,
     )
 )

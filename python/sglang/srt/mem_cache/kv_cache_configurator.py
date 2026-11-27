@@ -17,7 +17,8 @@ from sglang.srt.configs.attention_execution import attention_dcp_size
 from sglang.srt.configs.draft_parallel import DraftParallelLayout
 from sglang.srt.configs.hybrid_arch import (
     hybrid_gdn_config,
-    hybrid_kda_config,
+    linear_attn_kind,
+    linear_attn_model_spec,
     mambaish_config,
 )
 from sglang.srt.configs.model_config import (
@@ -137,6 +138,25 @@ from sglang.srt.utils.device import (
 from sglang.srt.utils.foundry_adapter import get_foundry_adapter
 
 logger = logging.getLogger(__name__)
+
+# Linear attention kinds with ReplaySSM spec verify kernels.
+_REPLAYSSM_SPEC_KINDS = ("gdn", "kda")
+
+
+def _validate_linear_attn_kind(model_config: ModelConfig) -> None:
+    """With --enable-linear-replayssm-spec, a registered model must declare its kind."""
+    spec = linear_attn_model_spec(model_config)
+    if (
+        get_exec().mamba.enable_linear_replayssm_spec
+        and spec is not None
+        and spec.linear_attn_kind is None
+    ):
+        raise ValueError(
+            "--enable-linear-replayssm-spec needs the linear attention kind of "
+            f"{model_config.hf_config.architectures}, a model registered with "
+            "register_linear_attn_model. Set LinearAttnModelSpec.linear_attn_kind "
+            "('gdn' and 'kda' run ReplaySSM, 'mamba2' does not), or drop the flag."
+        )
 
 
 def _should_elide_dsa_index_k(*, is_draft_worker: bool) -> bool:
@@ -439,7 +459,7 @@ class KVCacheConfigurator:
     allocate_intermediate_ssm: bool = True
     mambaish_config: Optional[Any] = field(init=False)
     hybrid_gdn_config: Optional[Any] = field(init=False)
-    hybrid_kda_config: Optional[Any] = field(init=False)
+    linear_attn_kind: Optional[str] = field(init=False)
     kv_shard_rank: Optional[int] = field(init=False)
     kv_shard_size: int = field(init=False)
     kv_shard_spec: Optional[PageShardSpec] = field(init=False)
@@ -487,7 +507,8 @@ class KVCacheConfigurator:
             )
         self.mambaish_config = mambaish_config(self.model_config)
         self.hybrid_gdn_config = hybrid_gdn_config(self.model_config)
-        self.hybrid_kda_config = hybrid_kda_config(self.model_config)
+        self.linear_attn_kind = linear_attn_kind(self.model_config)
+        _validate_linear_attn_kind(self.model_config)
         self._resolve_kv_shard()
         self.draft_owns_its_depth = self.layer_info.draft_owns_its_depth
         self.draft_swa_full_capacity = self.draft_owns_its_depth and bool(
@@ -1198,8 +1219,9 @@ class KVCacheConfigurator:
             layer_ids = tuple(i for i in cache_params.layers if start <= i < end)
             geometry = StateGeometry.of(cache_params)
             mamba = get_exec().mamba
-            replay_spec = mamba.enable_linear_replayssm_spec and (
-                self.hybrid_gdn_config is not None or self.hybrid_kda_config is not None
+            replay_spec = (
+                mamba.enable_linear_replayssm_spec
+                and self.linear_attn_kind in _REPLAYSSM_SPEC_KINDS
             )
             if mamba.enable_linear_replayssm or replay_spec:
                 geometry = with_state_replay(
@@ -1722,13 +1744,10 @@ class KVCacheConfigurator:
             # flag set stays byte-identical to flag-off.
             enable_linear_replayssm_spec=(
                 get_exec().mamba.enable_linear_replayssm_spec
-                and (
-                    self.hybrid_gdn_config is not None
-                    or self.hybrid_kda_config is not None
-                )
+                and self.linear_attn_kind in _REPLAYSSM_SPEC_KINDS
             ),
             replayssm_request_ring=(
-                host_only_mamba_checkpoint() and self.hybrid_kda_config is not None
+                host_only_mamba_checkpoint() and self.linear_attn_kind == "kda"
             ),
             allocate_intermediate_ssm=self.allocate_intermediate_ssm,
             max_verify_batch_size=max_verify_batch_size(max_num_reqs),
@@ -1793,13 +1812,10 @@ class KVCacheConfigurator:
             # flag set stays byte-identical to flag-off.
             enable_linear_replayssm_spec=(
                 get_exec().mamba.enable_linear_replayssm_spec
-                and (
-                    self.hybrid_gdn_config is not None
-                    or self.hybrid_kda_config is not None
-                )
+                and self.linear_attn_kind in _REPLAYSSM_SPEC_KINDS
             ),
             replayssm_request_ring=(
-                host_only_mamba_checkpoint() and self.hybrid_kda_config is not None
+                host_only_mamba_checkpoint() and self.linear_attn_kind == "kda"
             ),
             allocate_intermediate_ssm=self.allocate_intermediate_ssm,
         )
@@ -3792,8 +3808,9 @@ class KVCacheConfigurator:
         # The ring is not part of mamba_cache_per_req. GDN replay is fixed-size
         # request scratch. KDA replay stays on each mamba slot unless host-only
         # checkpoints are on, in which case it follows live requests too.
-        replayssm_active = get_exec().mamba.enable_linear_replayssm_spec and (
-            self.hybrid_gdn_config is not None or self.hybrid_kda_config is not None
+        replayssm_active = (
+            get_exec().mamba.enable_linear_replayssm_spec
+            and self.linear_attn_kind in _REPLAYSSM_SPEC_KINDS
         )
         if replayssm_active:
             record_len = get_exec().mamba.linear_replayssm_cache_len
@@ -3806,7 +3823,7 @@ class KVCacheConfigurator:
             replayssm_ring_per_req = 0
         replayssm_ring_per_req = int(replayssm_ring_per_req * pp_layer_scale)
         request_scoped = replayssm_active and (
-            self.hybrid_kda_config is None or host_only_mamba_checkpoint()
+            self.linear_attn_kind != "kda" or host_only_mamba_checkpoint()
         )
         replayssm_fixed_bytes, replayssm_ring_per_slot = replayssm_ring_memory_charge(
             replayssm_ring_per_req,

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from sglang.srt.configs.bailing_hybrid import BailingHybridConfig
 from sglang.srt.configs.falcon_h1 import FalconH1Config
@@ -125,6 +125,20 @@ def hybrid_kda_config(model_config: ModelConfig):
 def linear_attn_model_spec(model_config: ModelConfig):
     result = _get_linear_attn_registry_result(model_config)
     return result[0] if result else None
+
+
+def linear_attn_kind(
+    model_config: ModelConfig,
+) -> Literal["gdn", "kda", "mamba2"] | None:
+    """Kernel family of the model's linear attention layers: "kda" or "gdn" for
+    SGLang's own config classes, else the kind a registered model declares in
+    ``LinearAttnModelSpec``. None for other models."""
+    if hybrid_kda_config(model_config) is not None:
+        return "kda"
+    if hybrid_gdn_config(model_config) is not None:
+        return "gdn"
+    spec = linear_attn_model_spec(model_config)
+    return None if spec is None else spec.linear_attn_kind
 
 
 def mambaish_config(model_config: ModelConfig):

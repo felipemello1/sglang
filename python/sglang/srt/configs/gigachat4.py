@@ -78,6 +78,7 @@ register_linear_attn_model(
             "GigaChat4DFlash2DraftModel" not in (config.architectures or ())
         ),
         backend_class_name="sglang.srt.layers.attention.linear.gdn_backend.GDNAttnBackend",
+        linear_attn_kind="gdn",
         arch_names=[
             "GigaChat4ForCausalLM",
             "GigaChat4ForCausalLMNextN",
