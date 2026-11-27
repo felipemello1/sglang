@@ -26,6 +26,7 @@ from sglang.srt.model_executor.model_runner import ModelRunner
 from sglang.srt.model_executor.model_runner_components.cuda_graph_setup import (
     capture_prefill_graph,
 )
+from sglang.srt.model_executor.runner.base_runner import ForwardTokenCounts
 from sglang.srt.model_executor.runner.prefill_cuda_graph_runner import (
     PrefillCudaGraphRunner,
 )
@@ -525,6 +526,17 @@ class TestPrefillCudaGraphRunnerChunkedPrefix(CustomTestCase):
         static_batch, _ = runner.load_batch(forward_batch)
 
         self.assertIs(static_batch.mm_input_embeds, mm_input_embeds)
+
+    def test_load_batch_records_token_counts(self):
+        runner = _load_batch_runner(SimpleNamespace())
+
+        runner.load_batch(_three_token_extend(runner))
+
+        # 3 tokens replay the 4-token graph.
+        self.assertEqual(
+            runner.last_token_counts,
+            ForwardTokenCounts(raw_num_tokens=3, padded_num_tokens=4),
+        )
 
     def test_breakable_static_batch_carries_the_input_logprob_request(self):
         """A Breakable replay runs the logits processor on the static batch,

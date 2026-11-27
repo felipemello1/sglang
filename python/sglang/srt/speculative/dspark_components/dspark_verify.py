@@ -45,6 +45,7 @@ from sglang.srt.managers.overlap_utils import (
 from sglang.srt.managers.schedule_batch import ScheduleBatch
 from sglang.srt.mem_cache.kv.alloc.id_space import IdSpaceKind
 from sglang.srt.model_executor.forward_mode import CaptureHiddenMode, ForwardMode
+from sglang.srt.model_executor.runner.base_runner import ForwardTokenCounts
 from sglang.srt.sampling.sampling_batch_info import (
     adjusts_logits,
     need_truncated_sampling,
@@ -115,6 +116,8 @@ def verify_logits_adjustments_are_noop(sampling_info, *, has_grammar: bool) -> b
 class TargetVerifyResult(msgspec.Struct, frozen=True):
     logits_output: object
     can_run_cuda_graph: bool
+    # The target forward's counts.
+    forward_token_counts: Optional[ForwardTokenCounts] = None
 
 
 def candidate_request_length_bound(
@@ -382,6 +385,7 @@ class TargetVerifyExecutor:
         return TargetVerifyResult(
             logits_output=target_out.logits_output,
             can_run_cuda_graph=target_out.can_run_cuda_graph,
+            forward_token_counts=target_out.forward_token_counts,
         )
 
     def commit_hidden(

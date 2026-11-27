@@ -1449,6 +1449,7 @@ class DSparkWorkerV2(BaseSpecWorker):
                 layout.verify_lens.to(torch.int32) if layout is not None else None
             ),
             can_run_cuda_graph=can_run_cuda_graph,
+            forward_token_counts=target_verify.forward_token_counts,
             next_draft_input=next_draft_input,
             speculative_num_draft_tokens=int(self.verify_num_draft_tokens),
             new_seq_lens=accept.new_seq_lens,

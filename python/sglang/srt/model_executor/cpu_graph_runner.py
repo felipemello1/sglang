@@ -53,6 +53,7 @@ from sglang.srt.model_executor.forward_batch_info import (
 )
 from sglang.srt.model_executor.forward_context import ForwardContext, forward_context
 from sglang.srt.model_executor.forward_mode import CaptureHiddenMode, ForwardMode
+from sglang.srt.model_executor.runner.base_runner import ForwardTokenCounts
 from sglang.srt.model_executor.runner_utils.capture_mode import model_capture_mode
 from sglang.srt.model_loader.utils import resolve_language_model
 from sglang.srt.runtime_context import (
@@ -1076,6 +1077,8 @@ class CPUGraphRunner:
     prefill_dynamic_graph: Optional[Callable] = None
     prefill_dynamic_graph_bs1: Optional[Callable] = None
     capture_hidden_mode: CaptureHiddenMode = CaptureHiddenMode.NULL
+    # Counts of this runner's last forward; None before its first one.
+    last_token_counts: Optional[ForwardTokenCounts] = None
 
     def __init__(self, model_runner: ModelRunner):
         # Parse args
@@ -1788,6 +1791,10 @@ class CPUGraphRunner:
         self.raw_bs = raw_bs
         self.raw_num_token = raw_num_token
         self.bs = bs
+        self.last_token_counts = ForwardTokenCounts(
+            raw_num_tokens=raw_num_token,
+            padded_num_tokens=bs * self.captured_req_width,
+        )
 
         captured_forward_batch = cfbs[bs]
         assert captured_forward_batch is not None
@@ -1852,6 +1859,13 @@ class CPUGraphRunner:
 
             assert pp_proxy_tensors is None, (
                 "PPProxyTensors is not supported in CPUGraphRunner yet."
+            )
+
+            # An exact-size or dynamic graph runs unpadded; prepare_replay
+            # overwrites this when it pads to a larger captured batch.
+            num_tokens = forward_batch.input_ids.shape[0]
+            self.last_token_counts = ForwardTokenCounts(
+                raw_num_tokens=num_tokens, padded_num_tokens=num_tokens
             )
 
             replay_context = (
@@ -2509,6 +2523,10 @@ class CPUGraphRunner:
         if self.enable_torch_compile and using_dynamic_fallback:
             self._mark_dynamic_token_axis(forward_batch)
 
+        self.last_token_counts = ForwardTokenCounts(
+            raw_num_tokens=raw_num_tokens,
+            padded_num_tokens=forward_batch.input_ids.shape[0],
+        )
         output = self._run_prefill_once(compiled_fn, forward_batch, **kwargs)
         if isinstance(output, LogitsProcessorOutput):
             if output.hidden_states is not None:

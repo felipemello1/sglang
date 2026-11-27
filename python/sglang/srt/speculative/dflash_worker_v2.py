@@ -3602,6 +3602,7 @@ class DFlashWorkerV2(BaseSpecWorker):
             kv_weight_version_record = target_out.kv_weight_version_record
         logits_output = target_out.logits_output
         can_run_cuda_graph = target_out.can_run_cuda_graph
+        forward_token_counts = target_out.forward_token_counts
         target_predict = None
         target_lp = self._target_logits_processor
         if target_lp is not None and target_lp.is_deferred_shard(
@@ -3770,6 +3771,7 @@ class DFlashWorkerV2(BaseSpecWorker):
             routed_experts_output=routed_experts_output,
             indexer_topk_output=indexer_topk_output,
             kv_weight_version_record=kv_weight_version_record,
+            forward_token_counts=forward_token_counts,
         )
 
     def _note_non_decode_step(self) -> None:

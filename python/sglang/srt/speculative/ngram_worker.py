@@ -556,6 +556,7 @@ class NGRAMWorker(BaseSpecWorker):
             logits_output=logits_output,
             next_token_ids=next_token_ids,
             can_run_cuda_graph=can_run_cuda_graph,
+            forward_token_counts=batch_result.forward_token_counts,
             accept_lens=accept_lens,
             # Consumed by the non-overlap V2 scheduler branch to advance
             # batch.seq_lens after the isolation restore; overlap mode relays

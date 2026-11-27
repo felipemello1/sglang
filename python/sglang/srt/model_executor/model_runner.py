@@ -232,6 +232,7 @@ from sglang.srt.model_executor.runner import (
     EagerRunner,
     get_batch_sizes_to_capture,
 )
+from sglang.srt.model_executor.runner.base_runner import ForwardTokenCounts
 from sglang.srt.model_executor.weight_checker import WeightChecker
 from sglang.srt.models.unlimited_ocr_v2_support.greedy_graph import UocrGreedyGraph
 from sglang.srt.observability.profile_utils import build_step_span_name
@@ -326,6 +327,8 @@ class ModelRunnerOutput:
     routed_experts_output: Optional[TopkCaptureOutput] = None
     indexer_topk_output: Optional[TopkCaptureOutput] = None
     kv_weight_version_record: Optional[KvWeightVersionRecord] = None
+    # From the runner that ran the forward.
+    forward_token_counts: Optional[ForwardTokenCounts] = None
 
 
 def resolve_draft_attention_backend(
@@ -2213,7 +2216,11 @@ class ModelRunner:
                     forward_batch,
                     pp_proxy_tensors=pp_proxy_tensors,
                 )
-                return ModelRunnerOutput(logits_output=ret, can_run_graph=can_run_graph)
+                return ModelRunnerOutput(
+                    logits_output=ret,
+                    can_run_graph=can_run_graph,
+                    forward_token_counts=self.decode_cuda_graph_runner.last_token_counts,
+                )
 
             # DP / MLP-sync padding + attn-tp normalization. Only the decode
             # cuda-graph path above pre-pads its static buffers and returns
@@ -2256,11 +2263,13 @@ class ModelRunner:
                         forward_batch, **kwargs
                     )
                 can_run_graph = True
+                forward_token_counts = self.prefill_cuda_graph_runner.last_token_counts
             else:
                 # Eager: decode / extend / idle dispatched inside the runner.
                 ret = self.eager_runner.execute(
                     forward_batch, pp_proxy_tensors=pp_proxy_tensors
                 )
+                forward_token_counts = self.eager_runner.last_token_counts
 
             if (
                 forward_batch.global_num_tokens_cpu is not None
@@ -2268,7 +2277,11 @@ class ModelRunner:
             ):
                 forward_batch.post_forward_mlp_sync_batch(ret)
 
-            return ModelRunnerOutput(logits_output=ret, can_run_graph=can_run_graph)
+            return ModelRunnerOutput(
+                logits_output=ret,
+                can_run_graph=can_run_graph,
+                forward_token_counts=forward_token_counts,
+            )
 
     def sample(
         self,

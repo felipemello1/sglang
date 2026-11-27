@@ -118,7 +118,8 @@ class TestSharedExpertsModelScope(CustomTestCase):
         runner.eager_runner = SimpleNamespace(
             execute=lambda batch, pp_proxy_tensors: runner.model.forward(
                 batch.input_ids, batch.positions, batch
-            )
+            ),
+            last_token_counts=None,
         )
         return runner
 
