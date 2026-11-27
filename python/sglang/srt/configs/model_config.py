@@ -1118,6 +1118,9 @@ class ModelConfig:
             if is_draft_model
             else cfg.decrypted_config_file
         )
+        model_config_parser = cfg.model_config_parser
+        if is_draft_model and cfg.speculative_draft_model_config_parser is not None:
+            model_config_parser = cfg.speculative_draft_model_config_parser
         return ModelConfig(
             model_path=model_path or cfg.model_path,
             trust_remote_code=cfg.trust_remote_code,
@@ -1145,7 +1148,7 @@ class ModelConfig:
                 is_draft_model and cfg._speculative_draft_quantization_explicitly_set
             ),
             disable_hybrid_swa_memory=cfg.disable_hybrid_swa_memory,
-            model_config_parser=cfg.model_config_parser,
+            model_config_parser=model_config_parser,
             speculative_algorithm=cfg.speculative_algorithm,
             uocr_v2_default_context_len=UocrDocumentConfig.from_args(
                 cfg

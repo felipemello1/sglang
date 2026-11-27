@@ -29,12 +29,19 @@ from sglang.srt.configs.model_config import (
     register_model_config_factory,
     resolve_spec_hidden_size,
 )
+from sglang.srt.configs.model_config_parser_registry import (
+    _MODEL_CONFIG_PARSER_REGISTRY,
+    ModelConfigParserBase,
+    get_model_config_parser,
+    register_model_config_parser,
+)
 from sglang.srt.configs.olmo3 import Olmo3Config
 from sglang.srt.configs.qwen4_exp import Qwen4ExpTextConfig
 from sglang.srt.configs.unlimited_ocr_v2 import (
     MAX_PAGE_PROMPT_TOKENS,
     UocrDocumentConfig,
 )
+from sglang.srt.hf_transformers.config import get_config
 from sglang.srt.models.unlimited_ocr_v2_support import document_split as doc_split
 from sglang.srt.server_args import ServerArgs
 from sglang.test.ci.ci_register import register_cpu_ci
@@ -241,6 +248,42 @@ class TestDraftModelConfig(CustomTestCase):
             ),
             (hidden_size, None),
         )
+
+    def test_draft_model_config_parser(self):
+        """A plugin parser for the target also parses the draft unless
+        --speculative-draft-model-config-parser names another parser."""
+        plugin_parses = []
+
+        class TargetPluginParser(ModelConfigParserBase):
+            def parse(self, model, trust_remote_code, revision=None, **kwargs):
+                plugin_parses.append(model)
+                return get_model_config_parser("hf").parse(
+                    model, trust_remote_code, revision, **kwargs
+                )
+
+        self.enterContext(mock.patch.dict(_MODEL_CONFIG_PARSER_REGISTRY))
+        register_model_config_parser("target_plugin")(TargetPluginParser)
+        checkpoint = self.enterContext(TemporaryDirectory())
+        LlamaConfig(
+            architectures=["LlamaForCausalLM"],
+            hidden_size=16,
+            intermediate_size=32,
+            num_attention_heads=2,
+            num_hidden_layers=2,
+            vocab_size=128,
+        ).save_pretrained(checkpoint)
+        # (draft parser, plugin parses of the draft)
+        for draft_parser, num_plugin_parses in [(None, 1), ("hf", 0)]:
+            with self.subTest(draft_parser=draft_parser):
+                get_config.cache_clear()
+                plugin_parses.clear()
+                args = ServerArgs(
+                    model_path=checkpoint,
+                    model_config_parser="target_plugin",
+                    speculative_draft_model_config_parser=draft_parser,
+                )
+                ModelConfig.from_server_args(args, is_draft_model=True)
+                self.assertEqual(len(plugin_parses), num_plugin_parses)
 
 
 class TestExternalModelConfig(CustomTestCase):
