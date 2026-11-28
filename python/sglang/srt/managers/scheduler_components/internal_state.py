@@ -17,6 +17,7 @@ from sglang.srt.managers.io_struct import (
     SetInternalStateReqOutput,
 )
 from sglang.srt.managers.scheduler_components.memory_usage import build_memory_usage
+from sglang.srt.mem_cache.kv_cache_configurator import KVCacheConfigurator
 from sglang.srt.runtime_context import get_context, get_exec, get_parallel
 from sglang.srt.server_args import compute_world_size, redact_server_args_secrets
 from sglang.srt.utils.msgspec_utils import msgspec_to_builtins
@@ -72,6 +73,10 @@ class SchedulerInternalStateController:
         )
         state["startup_time"] = scheduler.startup_time
         state["effective_max_running_requests_per_dp"] = scheduler.max_running_requests
+        if scheduler.is_hybrid_ssm:
+            state["mamba_slots_per_running_request"] = (
+                KVCacheConfigurator.mamba_slots_per_running_request()
+            )
         state["last_gen_throughput"] = scheduler.metrics_reporter.last_gen_throughput
 
     def _add_memory_usage(self, state: Dict[str, Any]) -> None:

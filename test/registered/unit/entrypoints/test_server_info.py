@@ -366,6 +366,40 @@ class TestServerInfoInternalStatesRedaction(CustomTestCase):
         self._assert_redacted(engine.get_server_info())
 
 
+class TestServerInfoMambaSlots(CustomTestCase):
+    """A client sizing its load for a hybrid model needs the state slots one running
+    request takes; a model without state slots reports none."""
+
+    def test_mamba_slots_per_running_request_only_for_hybrid_models(self):
+        from sglang.srt.managers.scheduler_components.internal_state import (
+            SchedulerInternalStateController,
+        )
+        from sglang.srt.mem_cache.kv_cache_configurator import KVCacheConfigurator
+
+        publish(ServerArgs(model_path="dummy"), role="scheduler")
+        self.addCleanup(reset_context)
+        for is_hybrid_ssm in (False, True):
+            with self.subTest(is_hybrid_ssm=is_hybrid_ssm):
+                scheduler = SimpleNamespace(
+                    startup_time=0.0,
+                    max_running_requests=8,
+                    metrics_reporter=SimpleNamespace(last_gen_throughput=0.0),
+                    is_hybrid_ssm=is_hybrid_ssm,
+                )
+                controller = SchedulerInternalStateController(
+                    scheduler=scheduler, record_step_time=False
+                )
+                state = {}
+                controller._add_topology(state)
+                if is_hybrid_ssm:
+                    self.assertEqual(
+                        state["mamba_slots_per_running_request"],
+                        KVCacheConfigurator.mamba_slots_per_running_request(),
+                    )
+                else:
+                    self.assertNotIn("mamba_slots_per_running_request", state)
+
+
 class TestModelInfoTransportParity(CustomTestCase):
     def test_rust_launch_config_reproduces_python_model_info(self):
         server_args = ServerArgs(

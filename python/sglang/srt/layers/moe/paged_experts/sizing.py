@@ -201,7 +201,7 @@ class ExpertSlotSizing:
             + kvc.extra_mamba_cache_bytes_per_req
         )
         share = _mamba_share(self.budget_before_kv, ratio, per_slot)
-        per_request = kvc._calculate_mamba_ratio()  # state slots one request needs
+        per_request = kvc.mamba_slots_per_running_request()
         requests = _requests_set()
         slots = max(per_request, min((requests or 1) * per_request, share))
         # One request fewer at a time until the KV cache's minimum fits next to them, by

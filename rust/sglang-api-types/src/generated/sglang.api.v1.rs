@@ -3890,9 +3890,9 @@ pub struct GetServerInfoResponse {
     #[prost(string, tag = "6")]
     pub version: ::prost::alloc::string::String,
     /// The allowlisted runtime metrics (last_gen_throughput, memory_usage,
-    /// effective_max_running_requests_per_dp, avg_spec_accept_length,
-    /// step_time_dict), untyped because the scheduler owns their shapes; JSON
-    /// passes them through verbatim.
+    /// effective_max_running_requests_per_dp, mamba_slots_per_running_request,
+    /// avg_spec_accept_length, step_time_dict), untyped because the scheduler owns
+    /// their shapes; JSON passes them through verbatim.
     #[prost(string, repeated, tag = "7")]
     pub internal_states: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     /// Public serving endpoint configuration.

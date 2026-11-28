@@ -89,7 +89,7 @@ export const KimiK31MambaRatioCalculator = () => {
     const decodeRadix = hasFlag("--disaggregation-decode-enable-radix-cache");
     const overlapOff =
       hasFlag("--disable-overlap-schedule") || (Number(flagArg("--pp-size")) || 1) > 1;
-    // Same slot rule as Kimi-K3 (kv_cache_configurator._calculate_mamba_ratio); a PD
+    // Same slot rule as Kimi-K3 (KVCacheConfigurator.mamba_slots_per_running_request); a PD
     // decode server runs without the radix cache unless it is turned back on.
     const slots = (pdRole === "decode" && !decodeRadix) || radixOff
       ? 1
