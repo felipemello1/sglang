@@ -244,6 +244,7 @@ register_linear_attn_model(
             config.model_type == GigaChat35Config.model_type
         ),
         backend_class_name="sglang.srt.layers.attention.linear.gdn_backend.GDNAttnBackend",
+        linear_attn_kind="gdn",
         arch_names=[
             "GigaChat35ForCausalLM",
             "GigaChat35ForCausalLMNextN",

@@ -52,6 +52,7 @@ register_linear_attn_model(
         config_class=Lfm3OmniConfig,
         arch_names=["Lfm3OmniForConditionalGeneration"],
         backend_class_name="sglang.srt.layers.attention.hybrid_linear_attn_backend.Mamba2AttnBackend",
+        linear_attn_kind="mamba2",
         support_mamba_cache_extra_buffer=True,
     )
 )

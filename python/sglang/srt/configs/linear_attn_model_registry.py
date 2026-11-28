@@ -9,6 +9,7 @@ External models can register themselves without modifying SGLang core files:
     register_linear_attn_model(LinearAttnModelSpec(
         config_class=MyLinearAttnConfig,
         backend_class_name="sglang.srt.layers.attention.linear.kda_backend.KDAAttnBackend",
+        linear_attn_kind="kda",
         arch_names=["MyLinearAttnForCausalLM"],
         uses_mamba_radix_cache=True,
         support_mamba_cache=True,
@@ -21,7 +22,7 @@ import importlib
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,9 @@ class LinearAttnModelSpec:
     support_mamba_cache_extra_buffer: bool = False
     unwrap_text_config: bool = False  # call get_text_config() before isinstance check
     hybrid_backend_class_name: str | None = None
+    # Kernel family of the linear attention layers. ReplaySSM spec verify runs only
+    # "gdn" and "kda"; a spec that sets none raises with --enable-linear-replayssm-spec.
+    linear_attn_kind: Literal["gdn", "kda", "mamba2"] | None = None
     config_predicate: Callable[[Any], bool] | None = None
 
 

@@ -571,7 +571,7 @@ class TestMambaHostPricing(CustomTestCase):
         self.enterContext(published_topology(role="tokenizer", device="cpu"))
         cfg.sliding_window_size = None
         cfg.hybrid_gdn_config = None
-        cfg.hybrid_kda_config = None
+        cfg.linear_attn_kind = None
         self.enterContext(patch.object(kcc, "mamba_cache_chunk_size", return_value=64))
         cfg.is_hybrid_swa = False
         cfg.use_mla_backend = False

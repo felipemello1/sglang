@@ -1636,7 +1636,7 @@ class TestSizing(CustomTestCase):
             fused_entry_bytes=lambda name: None,
             spec_algorithm=SimpleNamespace(is_none=lambda: True),
             hybrid_gdn_config=None,
-            hybrid_kda_config=None,
+            linear_attn_kind=None,
             extra_mamba_cache_bytes_per_req=0,
             extra_mamba_cache_bytes_per_request_row=0,
             attn_dp_size=1,
