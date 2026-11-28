@@ -64,7 +64,10 @@ def draft_uses_compressed_kv_attention() -> bool:
         trust_remote_code=get_model().trust_remote_code,
         revision=get_spec().speculative_draft_model_revision,
         model_override_args=json.loads(get_model().json_model_override_args),
-        model_config_parser=get_model().model_config_parser,
+        model_config_parser=(
+            get_spec().speculative_draft_model_config_parser
+            or get_model().model_config_parser
+        ),
     )
     return draft_hf_config is not None and uses_compressed_kv_attention(draft_hf_config)
 

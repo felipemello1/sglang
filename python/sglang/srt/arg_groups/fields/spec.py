@@ -246,6 +246,11 @@ class Spec(msgspec.Struct):
             resolvable=True,
         ),
     ] = None
+    speculative_draft_model_config_parser: A[
+        Optional[str],
+        "Which model-config parser the draft model uses (see --model-config-parser). "
+        "Same as --model-config-parser if unset.",
+    ] = None
     # Internal provenance used after the public draft quantization inherits the
     # target value. It is a dataclass field so ServerArgs round-trips preserve
     # whether the user explicitly set the draft option; it has no CLI surface.
