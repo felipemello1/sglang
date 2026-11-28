@@ -30,6 +30,7 @@ from sglang.srt.model_executor.forward_context import (
 )
 from sglang.srt.model_executor.forward_mode import CaptureHiddenMode, ForwardMode
 from sglang.srt.model_executor.model_runner import ModelRunner
+from sglang.srt.model_executor.runner.base_runner import ForwardTokenCounts
 from sglang.srt.model_executor.runner.decode_cuda_graph_runner import (
     DecodeCudaGraphRunner,
 )
@@ -296,6 +297,31 @@ class TestGraphRoutingContext(CustomTestCase):
                     self.assertFalse(has_forward_context())
             for captured in runner.captured_forward_batches.values():
                 self.assertIsNone(captured.num_token_non_padded)
+
+    def test_cpu_replay_records_its_token_counts(self):
+        """A CPU decode replay reports its token count before and after padding."""
+        with get_parallel().override(
+            tp_size=1,
+            moe_ep_size=1,
+            attn_tp_size=1,
+            tp_group=SimpleNamespace(barrier=lambda: None, world_size=1),
+        ):
+            runner, _, _ = self._capture_cpu_runner()
+
+            # Captured batch sizes are 1 and 4, so 3 and 2 requests pad to 4.
+            for size, padded_size in ((3, 4), (4, 4), (2, 4), (1, 1)):
+                with self.subTest(size=size):
+                    incoming = _batch(size, size, prepared=False)
+                    incoming.global_num_token_non_padded = None
+
+                    runner.execute(incoming)
+
+                    self.assertEqual(
+                        runner.last_token_counts,
+                        ForwardTokenCounts(
+                            raw_num_tokens=size, padded_num_tokens=padded_size
+                        ),
+                    )
 
     def _assert_replay(self, model_runner, model, static, backend):
         persistent_bound = static.num_token_non_padded

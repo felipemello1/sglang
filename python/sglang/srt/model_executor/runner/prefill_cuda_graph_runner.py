@@ -100,6 +100,7 @@ from sglang.srt.model_executor.runner.base_cuda_graph_runner import (
     BaseCudaGraphRunner,
     freeze_gc,
 )
+from sglang.srt.model_executor.runner.base_runner import ForwardTokenCounts
 from sglang.srt.model_executor.runner.flashinfer_autotune import (
     flashinfer_tactics_cache_for_persistence,
 )
@@ -2142,6 +2143,9 @@ class PrefillCudaGraphRunner(BaseCudaGraphRunner):
             raw_num_tokens=num_tokens,
             padded_num_tokens=static_num_tokens,
             pp_proxy_tensors=kwargs.get("pp_proxy_tensors"),
+        )
+        self.last_token_counts = ForwardTokenCounts(
+            raw_num_tokens=num_tokens, padded_num_tokens=static_num_tokens
         )
 
         if self._use_draft_input_embeds:

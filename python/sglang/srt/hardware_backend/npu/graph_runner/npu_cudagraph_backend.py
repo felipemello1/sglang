@@ -242,6 +242,9 @@ class NPUCudaGraphBackend(BaseGraphBackend):
                 compute_local_num_token_non_padded_cpu,
                 enable_num_token_non_padded,
             )
+            from sglang.srt.model_executor.runner.base_runner import (
+                ForwardTokenCounts,
+            )
             from sglang.srt.model_executor.runner.decode_cuda_graph_runner import (
                 build_replay_fb_view,
             )
@@ -260,6 +263,10 @@ class NPUCudaGraphBackend(BaseGraphBackend):
             runner.raw_bs = raw_bs
             runner.raw_num_token = raw_bs * runner.captured_req_width
             runner.bs = bs
+            runner.last_token_counts = ForwardTokenCounts(
+                raw_num_tokens=runner.raw_num_token,
+                padded_num_tokens=bs * runner.captured_req_width,
+            )
             # Restore the DeepEP dispatch mode recorded at capture time
             # (mirrors load_batch); an interleaved eager extend may have
             # switched it.

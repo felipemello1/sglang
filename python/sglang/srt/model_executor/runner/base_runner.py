@@ -21,6 +21,7 @@ from abc import ABC, abstractmethod
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Optional, Tuple
 
+import msgspec
 import torch
 
 from sglang.srt.batch_overlap.two_batch_overlap import TboCudaGraphRunnerPlugin
@@ -232,7 +233,23 @@ def _allocate_decode_buffers(
     )
 
 
+class ForwardTokenCounts(msgspec.Struct, frozen=True):
+    """A forward's token count, before and after padding to a captured CUDA graph's size.
+
+    Example: a decode of 3 requests replays the 4-row graph
+    -> ForwardTokenCounts(raw_num_tokens=3, padded_num_tokens=4). Eager: both equal.
+    Under attention DP, the prefill graph and eager runners get a batch already
+    padded across DP ranks, so both counts include that padding.
+    """
+
+    raw_num_tokens: int
+    padded_num_tokens: int
+
+
 class BaseRunner(ABC):
+    # Counts of this runner's last forward; None before its first one.
+    last_token_counts: Optional[ForwardTokenCounts] = None
+
     def __init__(self, model_runner: ModelRunner) -> None:
         self.model_runner = model_runner
         self.device = model_runner.device

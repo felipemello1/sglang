@@ -724,6 +724,7 @@ class TpModelWorker(BaseTpWorker):
                     else self.model_runner.runner_ids.own_plan(batch)
                 ),
                 kv_weight_version_record=out.kv_weight_version_record,
+                forward_token_counts=out.forward_token_counts,
             )
             if (
                 batch is not None
@@ -806,4 +807,5 @@ class TpModelWorker(BaseTpWorker):
                 can_run_cuda_graph=can_run_cuda_graph,
                 expert_distribution_metrics=out.expert_distribution_metrics,
                 routed_experts_output=routed_experts_output,
+                forward_token_counts=out.forward_token_counts,
             )

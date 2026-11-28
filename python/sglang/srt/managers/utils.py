@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from sglang.srt.managers.schedule_batch import Req
     from sglang.srt.mem_cache.kv.alloc.forward_steps import ForwardLaunch
     from sglang.srt.mem_cache.kv.alloc.iteration_ids import IterationIds
+    from sglang.srt.model_executor.runner.base_runner import ForwardTokenCounts
     from sglang.srt.observability.forward_pass_metrics import (
         FpmTiming,
         ScheduledRequestMetrics,
@@ -127,6 +128,9 @@ class GenerationBatchResult:
     accept_length_per_req_cpu: Optional[List[int]] = None
     dllm_algo_state: Optional[List[Any]] = None
     can_run_cuda_graph: bool = False
+    # The target forward's token counts, before and after CUDA graph padding.
+    # None from dLLM, MLX, the pipeline-parallel scheduler and idle speculative steps.
+    forward_token_counts: Optional[ForwardTokenCounts] = None
 
     # PP skip output comm: True when output send/recv was skipped and
     # next_token_ids are placeholder zeros. Used by process_batch_result_prefill

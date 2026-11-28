@@ -9,6 +9,7 @@ import torch
 
 from sglang.srt.hardware_backend.npu.graph_runner import npu_cudagraph_backend as mod
 from sglang.srt.model_executor.runner import decode_cuda_graph_runner as runner_mod
+from sglang.srt.model_executor.runner.base_runner import ForwardTokenCounts
 from sglang.test.ci.ci_register import register_npu_ci
 
 register_npu_ci(est_time=12, suite="extra-a-test-npu")
@@ -339,6 +340,9 @@ def test_dflash_preparation_refreshes_lengths_and_cache_slots():
         torch.tensor([20, 21, 0, 0], dtype=torch.int32),
     )
     assert (runner.raw_bs, runner.bs, runner.raw_num_token) == (2, 4, 2)
+    assert runner.last_token_counts == ForwardTokenCounts(
+        raw_num_tokens=2, padded_num_tokens=4
+    )
     assert runner._replay_graph_key == runner_mod.ShapeKey(size=4)
 
 

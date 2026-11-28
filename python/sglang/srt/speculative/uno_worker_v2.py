@@ -604,6 +604,7 @@ class UnoWorkerV2(BaseSpecWorker):
             num_non_draft_tokens_per_req=2,
             new_seq_lens=new_seq_lens,
             can_run_cuda_graph=eagle_result.can_run_cuda_graph,
+            forward_token_counts=eagle_result.forward_token_counts,
             routed_experts_output=eagle_result.routed_experts_output,
             indexer_topk_output=eagle_result.indexer_topk_output,
             extra_keep_alive_refs=eagle_result.extra_keep_alive_refs,
@@ -757,6 +758,7 @@ class UnoWorkerV2(BaseSpecWorker):
             num_non_draft_tokens_per_req=2,
             new_seq_lens=new_seq_lens,
             can_run_cuda_graph=verify_result.can_run_cuda_graph,
+            forward_token_counts=verify_result.forward_token_counts,
             routed_experts_output=verify_result.routed_experts_output,
             indexer_topk_output=verify_result.indexer_topk_output,
         )

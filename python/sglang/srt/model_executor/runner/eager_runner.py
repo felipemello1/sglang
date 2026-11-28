@@ -46,7 +46,10 @@ from sglang.srt.model_executor.forward_context import (
 )
 from sglang.srt.model_executor.forward_mode import ForwardMode
 from sglang.srt.model_executor.model_interfaces import prepare_language_model_inputs
-from sglang.srt.model_executor.runner.base_runner import BaseRunner
+from sglang.srt.model_executor.runner.base_runner import (
+    BaseRunner,
+    ForwardTokenCounts,
+)
 from sglang.srt.model_executor.runner_utils.shared_read_event import (
     maybe_publish_prefill_shared_read_done,
 )
@@ -66,6 +69,14 @@ logger = logging.getLogger(__name__)
 if TYPE_CHECKING:
     from sglang.srt.layers.logits_processor import LogitsProcessorOutput
     from sglang.srt.model_executor.model_runner import ModelRunner
+
+
+def _num_input_tokens(forward_batch: ForwardBatch) -> int:
+    if forward_batch.input_ids is not None:
+        return forward_batch.input_ids.shape[0]
+    if forward_batch.input_embeds is not None:
+        return forward_batch.input_embeds.shape[0]
+    return 0
 
 
 class EagerRunner(BaseRunner):
@@ -175,12 +186,7 @@ class EagerRunner(BaseRunner):
         if envs.SGLANG_EAGER_INPUT_NO_COPY.get():
             return replace(forward_batch)
         raw_bs = forward_batch.batch_size
-        if forward_batch.input_ids is not None:
-            raw_num_tokens = forward_batch.input_ids.shape[0]
-        elif forward_batch.input_embeds is not None:
-            raw_num_tokens = forward_batch.input_embeds.shape[0]
-        else:
-            raw_num_tokens = 0
+        raw_num_tokens = _num_input_tokens(forward_batch)
         registry = self._eager_registry
         registry.fill_from(
             forward_batch,
@@ -199,6 +205,12 @@ class EagerRunner(BaseRunner):
     def execute(
         self, forward_batch: ForwardBatch, pp_proxy_tensors=None, **kwargs
     ) -> Any:
+        # Eager runs the batch at its own size: no graph padding.
+        num_tokens = _num_input_tokens(forward_batch)
+        self.last_token_counts = ForwardTokenCounts(
+            raw_num_tokens=num_tokens, padded_num_tokens=num_tokens
+        )
+
         with self.model_context():
             mode = forward_batch.forward_mode
             mixed_as_extend = (
