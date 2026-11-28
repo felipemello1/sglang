@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import torch
 
+from sglang.srt.configs.qwen3_5 import Qwen3_5MoeConfig
 from sglang.srt.model_executor import forward_batch_info as fbi
 from sglang.srt.model_executor.forward_batch_info import ForwardBatch
 from sglang.srt.model_executor.forward_mode import ForwardMode
@@ -21,9 +22,10 @@ def _verify_spec_info():
     )
 
 
-def _sync(forward_mode, num_reqs, global_num_tokens):
+def _sync(forward_mode, num_reqs, global_num_tokens, *, draft_model_config=None):
     """Run prepare_mlp_sync_batch for one rank of a hybrid-SSM model in a DP
-    step padded to MAX_LEN with an extend-mode batch somewhere in the group."""
+    step padded to MAX_LEN with an extend-mode batch somewhere in the group.
+    With ``draft_model_config``, the rank is that model's draft worker."""
     num_tokens = num_reqs * NUM_TOKENS_PER_REQ
     batch = ForwardBatch(
         forward_mode=forward_mode,
@@ -40,7 +42,9 @@ def _sync(forward_mode, num_reqs, global_num_tokens):
         global_num_tokens_for_logprob_cpu=list(global_num_tokens),
         global_num_tokens_gpu=torch.zeros(len(global_num_tokens), dtype=torch.int64),
     )
-    model_runner = MagicMock(is_draft_worker=False)
+    model_runner = MagicMock(is_draft_worker=draft_model_config is not None)
+    if draft_model_config is not None:
+        model_runner.model_config = draft_model_config
     model_runner.attn_tp_sequence_sharded.return_value = False
     model_runner.attn_backend.late_layer_num_tokens.return_value = None
     no_prefill_graph = SimpleNamespace(
@@ -59,8 +63,16 @@ def _sync(forward_mode, num_reqs, global_num_tokens):
             set_is_extend_in_batch=lambda *args: None,
             _is_cpu=True,
         ),
+        # The target is a hybrid-SSM model; a draft keeps its real config.
         patch.object(
-            fbi, "mambaish_config", lambda model_config: object(), create=True
+            fbi,
+            "mambaish_config",
+            (
+                fbi.mambaish_config
+                if draft_model_config is not None
+                else lambda model_config: object()
+            ),
+            create=True,
         ),
         patch.object(
             fbi.DpPaddingMode,
@@ -91,6 +103,23 @@ class TestMlpSyncHybridTargetVerify(CustomTestCase):
         batch = _sync(ForwardMode.IDLE, num_reqs=0, global_num_tokens=[0, 8])
         self.assertEqual(batch.forward_mode, ForwardMode.TARGET_VERIFY)
         self.assertEqual(batch._original_forward_mode, ForwardMode.IDLE)
+        self.assertEqual(batch.batch_size, 8 // NUM_TOKENS_PER_REQ)
+
+    def test_qwen35_mtp_draft_idle_rank_joins_as_verify_batch(self):
+        """A Qwen3.5 MTP draft has no GDN layer, yet its idle rank joins the verify
+        step as a hybrid-SSM rank, as a NemotronH MTP draft's does."""
+        draft_model_config = SimpleNamespace(
+            hf_config=Qwen3_5MoeConfig(architectures=["Qwen3_5ForCausalLMMTP"]),
+            is_draft_model=True,
+            linear_attn_registry_result=None,
+        )
+        batch = _sync(
+            ForwardMode.IDLE,
+            num_reqs=0,
+            global_num_tokens=[0, 8],
+            draft_model_config=draft_model_config,
+        )
+        self.assertEqual(batch.forward_mode, ForwardMode.TARGET_VERIFY)
         self.assertEqual(batch.batch_size, 8 // NUM_TOKENS_PER_REQ)
 
 
