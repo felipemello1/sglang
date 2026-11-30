@@ -49,6 +49,7 @@ from typing import TYPE_CHECKING, Any, Dict, Optional, Union
 import torch
 import tqdm
 
+from sglang.srt.model_executor.runner.base_runner import ForwardTokenCounts
 from sglang.kernels.ops.attention.kv_indices import (
     create_chunked_prefix_cache_kv_indices,
 )
@@ -2001,6 +2002,9 @@ class PrefillCudaGraphRunner(BaseCudaGraphRunner):
             raw_num_tokens=num_tokens,
             padded_num_tokens=static_num_tokens,
             pp_proxy_tensors=kwargs.get("pp_proxy_tensors"),
+        )
+        self.last_token_counts = ForwardTokenCounts(
+            raw_num_tokens=num_tokens, padded_num_tokens=static_num_tokens
         )
 
         if self._use_draft_input_embeds:

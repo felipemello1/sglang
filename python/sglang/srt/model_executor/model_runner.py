@@ -25,6 +25,7 @@ from typing import List, Optional, Union
 import torch
 import torch.distributed as dist
 
+from sglang.srt.model_executor.runner.base_runner import ForwardTokenCounts
 from sglang.srt.configs.draft_parallel import DraftParallelLayout
 from sglang.srt.configs.load_config import (
     _DEFAULT_LOAD_GROUP,
@@ -304,6 +305,8 @@ class ModelRunnerOutput:
     routed_experts_output: Optional[TopkCaptureOutput] = None
     indexer_topk_output: Optional[TopkCaptureOutput] = None
     kv_weight_version_record: Optional[KvWeightVersionRecord] = None
+    # Set by the runner that ran the forward; None from CPU graphs.
+    token_counts: Optional[ForwardTokenCounts] = None
 
 
 def resolve_draft_attention_backend(
@@ -2069,7 +2072,11 @@ class ModelRunner:
                     forward_batch,
                     pp_proxy_tensors=pp_proxy_tensors,
                 )
-                return ModelRunnerOutput(logits_output=ret, can_run_graph=can_run_graph)
+                return ModelRunnerOutput(
+                    logits_output=ret,
+                    can_run_graph=can_run_graph,
+                    token_counts=self.decode_cuda_graph_runner.last_token_counts,
+                )
 
             # DP / MLP-sync padding + attn-tp normalization. Only the decode
             # cuda-graph path above pre-pads its static buffers and returns
@@ -2112,11 +2119,13 @@ class ModelRunner:
                         forward_batch, **kwargs
                     )
                 can_run_graph = True
+                token_counts = self.prefill_cuda_graph_runner.last_token_counts
             else:
                 # Eager: decode / extend / idle dispatched inside the runner.
                 ret = self.eager_runner.execute(
                     forward_batch, pp_proxy_tensors=pp_proxy_tensors
                 )
+                token_counts = self.eager_runner.last_token_counts
 
             if (
                 forward_batch.global_num_tokens_cpu is not None
@@ -2124,7 +2133,11 @@ class ModelRunner:
             ):
                 forward_batch.post_forward_mlp_sync_batch(ret)
 
-            return ModelRunnerOutput(logits_output=ret, can_run_graph=can_run_graph)
+            return ModelRunnerOutput(
+                logits_output=ret,
+                can_run_graph=can_run_graph,
+                token_counts=token_counts,
+            )
 
     def _preprocess_logits(
         self,

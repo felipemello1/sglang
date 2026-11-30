@@ -79,6 +79,7 @@ from sglang.srt.model_executor.runner.base_cuda_graph_runner import (
     freeze_gc,
     get_batch_sizes_to_capture,
 )
+from sglang.srt.model_executor.runner.base_runner import ForwardTokenCounts
 from sglang.srt.model_executor.runner.early_verify_metadata import (
     STAGED_SLOTS,
     EarlyVerifyMetadata,
@@ -1643,6 +1644,9 @@ class DecodeCudaGraphRunner(BaseCudaGraphRunner):
         self.raw_bs = raw_bs
         self.raw_num_token = raw_num_token
         self.bs = bs
+        self.last_token_counts = ForwardTokenCounts(
+            raw_num_tokens=raw_num_token, padded_num_tokens=padded_num_tokens
+        )
         if is_ragged:
             self._ragged_graph_size = graph_size_key
 
