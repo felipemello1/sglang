@@ -38,7 +38,7 @@ import torch
 from sglang.kernels.ops.attention.clamp_position import clamp_position
 from sglang.kernels.ops.attention.position import compute_position_triton
 from sglang.kernels.ops.memory.small_copy import write_host_ints
-from sglang.srt.configs.hybrid_arch import mambaish_config
+from sglang.srt.configs.hybrid_arch import is_gdn_mtp_draft, mambaish_config
 from sglang.srt.distributed.utils import all_gather_single
 from sglang.srt.environ import envs
 from sglang.srt.kv_canary.req_to_expected_token_ids_manager import (
@@ -1813,15 +1813,19 @@ class ForwardBatch(ForwardBatchDeepSeekMHAMixin):
             or self.forward_mode.is_idle()
         ):
             # TARGET_VERIFY counts as extend; hybrid-SSM verify batches keep their
-            # verify layout. MTP draft workers ("*E", no mamba layer) count as hybrid.
+            # verify layout. MTP drafts of hybrid models (NemotronH "*E", Qwen3.5,
+            # Qwen3-Next) have no state layer but count as hybrid.
             hybrid_ssm = mambaish_config(model_runner.model_config) is not None or (
                 model_runner.is_draft_worker
-                and getattr(
-                    model_runner.model_config.hf_config,
-                    "mtp_hybrid_override_pattern",
-                    None,
+                and (
+                    getattr(
+                        model_runner.model_config.hf_config,
+                        "mtp_hybrid_override_pattern",
+                        None,
+                    )
+                    is not None
+                    or is_gdn_mtp_draft(model_runner.model_config)
                 )
-                is not None
             )
             if (
                 hybrid_ssm
